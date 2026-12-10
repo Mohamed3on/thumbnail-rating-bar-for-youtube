@@ -94,9 +94,25 @@
   function rail() {
     if (location.pathname !== '/') return;
     const names = (el) => new Set([...el.querySelectorAll('a[href^="/"]')].map(username).filter(Boolean));
-    let box = document.querySelector('a[href="/explore/people/"]');
-    while (box && box !== document.body && names(box).size < 2) box = box.parentElement;
-    const list = box && box !== document.body && [...box.children].find((el) => names(el).size);
+    // The feed's "Suggestions for you" carousel links there too, but its height is
+    // fixed, so our rows would spill over the post below. Its cards sit side by side
+    // where the rail's rows stack, so take the list whose profiles all differ in height.
+    const stacked = (list) => {
+      const tops = new Map();
+      for (const link of list.querySelectorAll('a[href^="/"]')) {
+        const name = username(link);
+        if (name && !tops.has(name)) tops.set(name, link.getBoundingClientRect().top);
+      }
+      return new Set(tops.values()).size === tops.size;
+    };
+    let list;
+    for (const link of document.querySelectorAll('a[href="/explore/people/"]')) {
+      let box = link;
+      while (box && box !== document.body && names(box).size < 2) box = box.parentElement;
+      list = box && box !== document.body && [...box.children].find((el) => names(el).size);
+      if (list && stacked(list)) break;
+      list = null;
+    }
     if (!list) return;
     if (Date.now() - Math.max(updated, asked) > FRESH_MS) {
       asked = Date.now();
