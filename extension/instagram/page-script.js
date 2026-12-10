@@ -87,7 +87,7 @@
   function dispatch(text) {
     if (!text || text.length < 50) return;
     const likes = text.includes('like_count') || text.includes('edge_liked_by') || text.includes('edge_media_preview_like');
-    const suggestions = text.includes('suggested_users') || text.includes('"ayml"');
+    const suggestions = text.includes('"ayml"');
     if (!likes && !suggestions) return;
     let json;
     try { json = JSON.parse(text); }
@@ -99,8 +99,8 @@
     emit(items);
   }
 
-  // /explore/people/ arrives as a single GraphQL response holding every suggestion
-  // (the home rail's v1 request nests the same items differently), each
+  // /explore/people/ arrives as a single GraphQL response holding every suggestion,
+  // each
   // carrying the "Followed by marcusolivix and 12 more" line its row renders. That
   // sentence is the only count IG gives — nothing in the payload is a number — and
   // it comes two ways ("and 12 more", "+ 45 more"), so both are read here. The
@@ -112,7 +112,7 @@
   const scale = (s) => parseFloat(s.replace(/,/g, '')) * (/K$/i.test(s) ? 1e3 : /M$/i.test(s) ? 1e6 : 1);
 
   function collectSuggested(json) {
-    const list = json?.suggested_users?.suggestions ?? json?.data?.ayml?.groups?.flatMap((g) => g.items);
+    const list = json?.data?.ayml?.groups?.flatMap((g) => g.items);
     if (!Array.isArray(list)) return;
     for (const item of list) {
       const user = item?.user;
@@ -132,22 +132,30 @@
 
   document.addEventListener('igrb-suggested-ask', announceSuggested);
 
-  // The home page requests no suggestions of its own, so mutuals.js asks for them
-  // here: IG's own Discover People request, which the hooked fetch below then
-  // hands to collectSuggested like any other.
+  // The home page inlines only the five its rail shows, so mutuals.js asks for more
+  // here: the query /explore/people/ makes, which the hooked fetch below then hands
+  // to collectSuggested like any other. The doc_id is IG's and changes when it
+  // redeploys that query; fb_dtsg and lsd are the session tokens every query carries.
   document.addEventListener('igrb-suggested-fetch', () => {
     // A fresh batch, not a running total.
     for (const name in suggested) delete suggested[name];
-    fetch('/api/v1/discover/ayml/', {
+    const lsd = require('LSD').token;
+    fetch('/api/graphql', {
       method: 'POST',
       headers: {
         'x-ig-app-id': '936619743392459',
         'x-asbd-id': '359341',
-        'x-requested-with': 'XMLHttpRequest',
+        'x-fb-lsd': lsd,
         'x-csrftoken': document.cookie.match(/(?:^|; )csrftoken=([^;]*)/)?.[1],
         'content-type': 'application/x-www-form-urlencoded',
       },
-      body: 'max_id=%5B%5D&max_number_to_display=30&module=discover_people&paginate=true',
+      body: new URLSearchParams({
+        fb_dtsg: require('DTSGInitialData').token,
+        lsd,
+        fb_api_req_friendly_name: 'PolarisDiscoverPeopleSuggestedAccountsListQuery',
+        doc_id: '38633213369655799',
+        variables: JSON.stringify({ data: { max_id: '[]', max_number_to_display: 30, module: 'discover_people', paginate: true } }),
+      }),
     }).catch((e) => console.warn('[igrb] suggestions request failed:', e));
   });
 

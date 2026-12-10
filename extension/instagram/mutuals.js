@@ -97,11 +97,12 @@
     // The feed's "Suggestions for you" carousel links there too, but its height is
     // fixed, so our rows would spill over the post below. Its cards sit side by side
     // where the rail's rows stack, so take the list whose profiles all differ in height.
+    // IG's rows we've hidden have no box to measure, so only ours count once they're in.
     const stacked = (list) => {
       const tops = new Map();
       for (const link of list.querySelectorAll('a[href^="/"]')) {
         const name = username(link);
-        if (name && !tops.has(name)) tops.set(name, link.getBoundingClientRect().top);
+        if (name && !tops.has(name) && link.getClientRects().length) tops.set(name, link.getBoundingClientRect().top);
       }
       return new Set(tops.values()).size === tops.size;
     };
